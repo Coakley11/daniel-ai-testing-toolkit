@@ -19,9 +19,9 @@ SECRET_PATTERNS = {
 MAX_SCAN = 1024 * 1024
 
 
-def scan(repo: Path, extra: list[str]) -> list[str]:
-    patterns = {name: re.compile(rx) for name, rx in SECRET_PATTERNS.items()}
-    patterns.update({f"forbidden pattern {rx!r}": re.compile(rx) for rx in extra})
+def scan(repo: Path, extra: list[str], config_file: Path | None = None) -> list[str]:
+    secrets = {name: re.compile(rx) for name, rx in SECRET_PATTERNS.items()}
+    forbidden = {f"forbidden pattern {rx!r}": re.compile(rx) for rx in extra}
     hits = []
     for name in git(str(repo), "ls-files", "-z").split("\0"):
         path = repo / name
@@ -32,11 +32,14 @@ def scan(repo: Path, extra: list[str]) -> list[str]:
             continue
         text = data.decode("utf-8", "replace")
         # The file and kind only: a report must never repeat the secret.
+        # The config file spells out the forbidden patterns, so only the secret check applies to it.
+        patterns = secrets if path == config_file else secrets | forbidden
         hits += [f"{name}: {kind}" for kind, rx in patterns.items() if rx.search(text)]
     return hits
 
 
-def validate(config: dict[str, Any], repo: str | Path = ".") -> list[dict[str, Any]]:
+def validate(config: dict[str, Any], repo: str | Path = ".",
+             config_file: str | Path | None = None) -> list[dict[str, Any]]:
     root = Path(repo).resolve()
     checks: list[dict[str, Any]] = []
 
@@ -73,6 +76,6 @@ def validate(config: dict[str, Any], repo: str | Path = ".") -> list[dict[str, A
                     f"{len(current['files'])} file(s), {len(bad)} failing")
         except (OSError, ValueError) as err:
             add("test results are readable", False, str(err))
-    hits = scan(root, config.get("forbidden", []))
+    hits = scan(root, config.get("forbidden", []), Path(config_file).resolve() if config_file else None)
     add("no secrets or forbidden patterns in tracked files", not hits, "; ".join(hits[:10]))
     return checks

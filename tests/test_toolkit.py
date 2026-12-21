@@ -150,6 +150,18 @@ class ReleaseTests(Temp):
                                   "no secrets or forbidden patterns in tracked files"})
         self.assertNotIn(fake, json.dumps(checks))
 
+    def test_a_forbidden_pattern_does_not_match_the_file_that_declares_it(self):
+        self.repo()
+        config = self.write("daitk.toml", 'forbidden = ["DO NOT SHIP"]\n')
+        self.git("add", "-A")
+        self.git("commit", "-qm", "config")
+        name = "no secrets or forbidden patterns in tracked files"
+        outcome = lambda: {c["check"]: c["ok"] for c in release.validate({"forbidden": ["DO NOT SHIP"]}, self.dir, config)}
+        self.assertTrue(outcome()[name])
+        self.write("notes.txt", "DO NOT SHIP\n")
+        self.git("add", "notes.txt")
+        self.assertFalse(outcome()[name])
+
     def test_missing_results_fail(self):
         self.repo()
         self.assertFalse(self.outcome({"results": "nothing.json"})["test results are readable"])

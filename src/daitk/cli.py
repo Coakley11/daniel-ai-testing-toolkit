@@ -102,7 +102,7 @@ def cmd_health(a: argparse.Namespace) -> int:
 
 
 def cmd_release(a: argparse.Namespace) -> int:
-    checks = release.validate(_toml(a.config, "release"), a.repo)
+    checks = release.validate(_toml(a.config, "release"), a.repo, a.config)
     for c in checks:
         print(f"{'ok  ' if c['ok'] else 'FAIL'} {c['check']}" + (f"  ({c['detail']})" if c["detail"] else ""))
     passed = all(c["ok"] for c in checks)
