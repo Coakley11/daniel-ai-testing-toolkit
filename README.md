@@ -1,5 +1,8 @@
 # Daniel AI Testing Toolkit
 
+> **Early alpha (0.1.0).** New project with no track record yet: interfaces may change, and you should check its
+> results before relying on them. Bug reports are very welcome.
+
 Small command-line tools for testing and releasing software. Pure Python standard library, no dependencies, no
 services, no accounts.
 
@@ -14,8 +17,6 @@ The idea behind all of them: **know what your change broke, and never mistake "d
 | `daitk worktrees` | Shows which git worktrees hold work that exists nowhere else (read-only) |
 | `daitk health` | Checks a deployed URL for status, content and response time |
 | `daitk remote` | Runs your committed code on a machine you already have, over SSH (experimental) |
-
-Status: **alpha** (0.1). Interfaces may change.
 
 > **`daitk remote` is experimental and has not yet been run against a real remote machine.** Its steps are tested
 > only as a dry run and with simulated commands. Try `--dry-run` first, and check for yourself that your stop command
