@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import contextlib
+import importlib.util
 import io
 import json
 import subprocess
@@ -13,6 +14,7 @@ import unittest
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from types import SimpleNamespace
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
@@ -101,9 +103,97 @@ class RegressTests(Temp):
         self.assertEqual(code, 0, text)
 
 
+SKIPPING = ("import unittest\nclass T(unittest.TestCase):\n    @unittest.skip('later')\n"
+            "    def test_a(self):\n        pass\n")
+
+
+def entry(status, failed=(), returncode=1, **extra):
+    return {"version": 1, "files": {"a": {"status": status, "failed": list(failed), "returncode": returncode, **extra}}}
+
+
+class StrictComparisonTests(Temp):
+    def one(self, text, command=UNITTEST):
+        self.write("test_x.py", text)
+        return regress.run([], command=command, root=self.dir)["files"]["test_x.py"]
+
+    def test_failed_becoming_timeout_without_ids_is_new(self):
+        diff = regress.compare(entry("timeout"), entry("failed"))
+        self.assertFalse(diff["clean"])
+        self.assertEqual(diff["new"], ["a: now timeout (was failed)"])
+
+    def test_every_change_of_problem_is_new(self):
+        for before in regress.PROBLEMS:
+            for now in regress.PROBLEMS:
+                self.assertEqual(regress.compare(entry(now), entry(before))["clean"], now == before, (before, now))
+        self.assertFalse(regress.compare(entry("failed", returncode=-11), entry("failed", returncode=1))["clean"])
+        self.assertFalse(regress.compare(entry("timeout", ["t"]), entry("failed", ["t"]))["clean"])
+
+    def test_skips_are_counted_and_an_all_skipped_file_is_not_a_fix(self):
+        got = self.one(SKIPPING)
+        self.assertEqual((got["status"], got["executed"], got["skipped"]), ("skipped", 0, 1))
+        diff = regress.compare(entry("skipped", executed=0, skipped=3), entry("failed", ["t"], executed=3))
+        self.assertEqual(diff["fixed"], [])
+        self.assertFalse(diff["clean"])
+
+    def test_fewer_executed_tests_than_before_is_not_clean(self):
+        diff = regress.compare(entry("passed", executed=2), entry("passed", executed=5))
+        self.assertEqual(diff["missing"], ["a: 5 test(s) ran before, 2 now"])
+        self.assertFalse(diff["clean"])
+
+    def test_zero_tests_is_a_problem(self):
+        self.assertEqual(self.one("x = 1\n")["status"], "no-tests")
+
+    def test_a_process_that_leaves_midway_is_incomplete(self):
+        self.assertEqual(self.one("import os\nos._exit(0)\n")["status"], "incomplete")
+
+    def test_a_run_where_everything_is_skipped_fails(self):
+        self.write("test_x.py", SKIPPING)
+        with contextlib.chdir(self.dir):
+            code, text = quiet(["regress", "--command", UNITTEST])
+        self.assertEqual(code, 1, text)
+
+    def test_an_interrupted_run_leaves_no_earlier_results(self):
+        self.write("test_x.py", PASSING)
+        old = self.write("out.json", '{"version": 1, "files": {}}')
+        with contextlib.chdir(self.dir), mock.patch.object(regress, "run", side_effect=KeyboardInterrupt):
+            with self.assertRaises(KeyboardInterrupt):
+                quiet(["regress", "--command", UNITTEST, "--out", "out.json"])
+        self.assertFalse(old.exists())
+
+    def test_pytest_summaries_are_read(self):
+        self.assertEqual(regress.counts("..s\n2 passed, 1 skipped in 0.01s\n"), (2, 1))
+        self.assertEqual(regress.counts("== 1 failed, 2 passed, 1 warning in 1.20s ==\n"), (3, 0))
+        self.assertEqual(regress.counts("no tests ran in 0.00s\n"), (0, 0))
+        self.assertIsNone(regress.counts("hello\n"))
+
+    @unittest.skipUnless(importlib.util.find_spec("pytest"), "pytest is not installed")
+    def test_real_pytest_runs_are_read(self):
+        command = "{python} -m pytest -q -rfE -p no:cacheprovider {file}"
+        mixed = "import pytest\ndef test_ok():\n    pass\n@pytest.mark.skip\ndef test_later():\n    pass\n"
+        got = self.one(mixed, command)
+        self.assertEqual((got["status"], got["executed"], got["skipped"]), ("passed", 1, 1))
+        got = self.one("def test_bad():\n    assert False\n", command)
+        self.assertEqual((got["status"], got["failed"]), ("failed", ["test_x.py::test_bad"]))
+        self.assertEqual(self.one("x = 1\n", command)["status"], "no-tests")
+        self.assertEqual(self.one("import os\ndef test_go():\n    os._exit(0)\n", command)["status"], "incomplete")
+
+    def test_malformed_baselines_are_refused(self):
+        bad = ["", "{", "[]", '{"files": {}}', '{"version": 2, "files": {}}', '{"version": 1, "files": []}',
+               '{"version": 1, "files": {"a": 1}}', '{"version": 1, "files": {"a": {"status": "fine"}}}',
+               '{"version": 1, "files": {"a": {"status": "failed", "failed": "t"}}}',
+               '{"version": 1, "files": {"a": {"status": "passed", "executed": "3"}}}']
+        for text in bad:
+            with self.subTest(text=text), self.assertRaises(ValueError):
+                regress.load(self.write("base.json", text))
+        self.write("test_x.py", PASSING)
+        with contextlib.chdir(self.dir):
+            code, _ = quiet(["regress", "test_x.py", "--command", UNITTEST, "--baseline", "base.json"])
+        self.assertEqual(code, 2)
+
+
 class ProcessTests(unittest.TestCase):
     def test_memory_is_measured_and_a_budget_stops_the_command(self):
-        hog = [sys.executable, "-c", "import time; x = bytearray(120 * 1024 * 1024); time.sleep(20)"]
+        hog = [sys.executable, "-c", "import time; x = b'x' * (120 * 1024 * 1024); time.sleep(20)"]
         result = proc.run(hog, max_mb=60, timeout=15)
         self.assertGreater(result.peak_mb, 60)
         self.assertLess(result.seconds, 15)

@@ -9,13 +9,16 @@ from . import regress
 
 def markdown(current: dict[str, Any], baseline: dict[str, Any] | None = None, *, title: str = "Test report") -> str:
     files = current.get("files", {})
-    bad = {f: r for f, r in files.items() if r["status"] != "passed"}
+    bad = {f: r for f, r in files.items() if r["status"] in regress.PROBLEMS}
+    skipped_files = sum(1 for r in files.values() if r["status"] == "skipped")
     lines = [f"# {title}", ""]
-    if not files:
+    if regress.nothing_executed(current):
         lines += ["**No tests ran.** This is not a passing result.", ""]
     else:
         total = sum(r.get("seconds", 0) for r in files.values())
-        lines += [f"- Test files: {len(files)}", f"- Passed: {len(files) - len(bad)}", f"- Failing: {len(bad)}",
+        lines += [f"- Test files: {len(files)}", f"- Passed: {len(files) - len(bad) - skipped_files}",
+                  f"- Failing: {len(bad)}", f"- Entirely skipped: {skipped_files}",
+                  f"- Skipped tests: {sum(r.get('skipped', 0) for r in files.values())}",
                   f"- Total test time: {total:.1f} s", ""]
     if baseline is not None:
         diff = regress.compare(current, baseline)

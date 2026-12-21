@@ -1,5 +1,5 @@
 [build-system]
-requires = ["setuptools>=68"]
+requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [project]
@@ -7,17 +7,26 @@ name = "daniel-ai-testing-toolkit"
 version = "0.1.0"
 description = "Dependency-free tools for testing and releasing software: regression comparison, memory budgets, release gates, worktree audits and health checks."
 readme = "README.md"
-license = { text = "MIT" }
+license = "MIT"
+license-files = ["LICENSE"]
+keywords = ["testing", "regression", "ci", "release", "git-worktree"]
 authors = [{ name = "Daniel Cohen" }]
 requires-python = ">=3.11"
 dependencies = []
 classifiers = [
   "Development Status :: 3 - Alpha",
   "Environment :: Console",
-  "License :: OSI Approved :: MIT License",
+  "Operating System :: OS Independent",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.13",
   "Programming Language :: Python :: 3",
   "Topic :: Software Development :: Testing",
 ]
+
+[project.urls]
+Homepage = "https://github.com/Coakley11/daniel-ai-testing-toolkit"
+Issues = "https://github.com/Coakley11/daniel-ai-testing-toolkit/issues"
+Changelog = "https://github.com/Coakley11/daniel-ai-testing-toolkit/blob/main/CHANGELOG.md"
 
 [project.scripts]
 daitk = "daitk.cli:main"

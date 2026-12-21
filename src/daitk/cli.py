@@ -30,6 +30,8 @@ def cmd_regress(a: argparse.Namespace) -> int:
         print(f"not started: {free:.0f} MB available, {a.min_free_mb} MB required", file=sys.stderr)
         return 3
     baseline = regress.load(a.baseline) if a.baseline else None  # fail before a long run, not after
+    # An interrupted run must not leave an older results file behind to be read as this run's.
+    Path(a.out).unlink(missing_ok=True)
     data = regress.run(a.paths, pattern=a.pattern, command=a.command, timeout=a.timeout, jobs=a.jobs)
     _write(a.out, json.dumps(data, indent=1))
     bad = regress.problems(data)
@@ -37,7 +39,10 @@ def cmd_regress(a: argparse.Namespace) -> int:
     for file in sorted(bad):
         print(f"  {data['files'][file]['status']}: {file}")
     if baseline is None:
-        return 1 if bad or not data["files"] else 0
+        if regress.nothing_executed(data):
+            print("  no test was executed")
+            return 1
+        return 1 if bad else 0
     diff = regress.compare(data, baseline)
     for key, label in (("new", "NEW"), ("missing", "NOT RUN"), ("fixed", "fixed")):
         for item in diff[key]:

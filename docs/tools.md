@@ -14,8 +14,14 @@ daitk regress [paths...] [--pattern test_*.py] [--command "..."] [--timeout 300]
 - `--command` is a template with `{python}` and `{file}`; the default uses `pytest` when installed, else `unittest`.
   Example: `--command "node {file}"` with `--pattern "*.test.js"`.
 - `-j` runs files in parallel. Use it only if your tests do not share files, ports or databases.
-- With `--baseline`: `NEW` is a failure the baseline did not have, `NOT RUN` a baseline file absent from this run,
-  `fixed` a failure that is gone. Run both on the same machine for a fair comparison.
+- A file is `passed`, `skipped` (every test skipped), `failed`, `timeout`, `no-tests` (nothing collected) or
+  `incomplete` (the runner exited with code 0 without printing its summary). The last four are problems.
+- A run in which no test executed exits `1`, even if nothing failed.
+- With `--baseline`: `NEW` is a failure the baseline did not have, including a problem that changed kind (`failed` to
+  `timeout`, or a different exit code). `NOT RUN` is a baseline file absent from this run, or a file that executed
+  fewer tests than before. `fixed` is a failure that is gone.
+- The `--out` file is removed before the run, so an interrupted run leaves no results. A damaged or unrecognised
+  baseline is refused with exit code `2`. Run both on the same machine for a fair comparison.
 
 ## report
 
@@ -46,6 +52,8 @@ are not examined. Nothing is ever removed by this tool.
 `--config daitk.toml` with `[[health.targets]]`.
 
 ## remote (experimental)
+
+**Not yet run against a real remote machine.**
 
 `daitk remote [--config daitk.toml] [--repo .] [--out DIR] [--dry-run]`
 

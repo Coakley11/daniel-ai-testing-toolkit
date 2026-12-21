@@ -2,3 +2,5 @@
 
 ## 0.1.0 (unreleased)
 - First version: regress, report, memory, release, worktrees, health, remote (experimental).
+- Fixed before release: a file going from `failed` to `timeout` with no test names compared as unchanged.
+- Skipped, uncollected and interrupted tests are detected; damaged baselines are refused.

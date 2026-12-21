@@ -17,16 +17,20 @@ The idea behind all of them: **know what your change broke, and never mistake "d
 
 Status: **alpha** (0.1). Interfaces may change.
 
+> **`daitk remote` is experimental and has not yet been run against a real remote machine.** Its steps are tested
+> only as a dry run and with simulated commands. Try `--dry-run` first, and check for yourself that your stop command
+> really stopped the machine.
+
 ## Install
 
 Python 3.11 or newer and, for the git-based tools, `git`.
 
 ```bash
-git clone https://github.com/Coakley11/daniel-ai-testing-toolkit
-cd daniel-ai-testing-toolkit
-pip install .
+pip install git+https://github.com/Coakley11/daniel-ai-testing-toolkit
 daitk --help
 ```
+
+It is not on PyPI yet.
 
 ## Quick start
 
@@ -41,7 +45,9 @@ daitk regress tests --baseline baseline.json --out now.json
 daitk report now.json --baseline baseline.json --out report.md
 ```
 
-The second command exits non-zero only when something is **new** or a test file from the baseline **did not run**.
+The second command exits non-zero only when something is **new** or something the baseline ran **did not run**:
+a missing file, fewer executed tests (including newly skipped ones), or a run that executed nothing. When you remove
+or skip tests on purpose, record a new baseline.
 
 ```bash
 daitk memory --max-mb 2000 --min-free-mb 3000 -- python -m pytest
@@ -65,8 +71,12 @@ replacing it.
 - Failing test names are read from `pytest` and `unittest` output. Other runners are compared file by file.
 - The secret check in `release` catches a few obvious formats. Use a dedicated scanner as well.
 - `health` fetches the page over HTTP; it does not run JavaScript.
-- `remote` needs a POSIX shell with `timeout` and `tar` on the remote machine, and has not been exercised against
-  many setups.
+- Test counts, and so the skipped and incomplete checks, are read only from `pytest` and `unittest` summaries.
+  With another `--command` a file is judged by its exit code.
+- A file that fails or times out with no test names in both runs is treated as the same failure if its status and
+  exit code are unchanged.
+- `remote` needs a POSIX shell with `timeout` and `tar` on the remote machine, and has not yet been run against a
+  real one.
 
 ## License
 

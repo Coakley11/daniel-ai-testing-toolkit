@@ -72,7 +72,7 @@ def validate(config: dict[str, Any], repo: str | Path = ".",
                     f"{len(diff['new'])} new, {len(diff['missing'])} not run")
             else:
                 bad = regress.problems(current)
-                add("tests ran and passed", bool(current["files"]) and not bad,
+                add("tests ran and passed", not regress.nothing_executed(current) and not bad,
                     f"{len(current['files'])} file(s), {len(bad)} failing")
         except (OSError, ValueError) as err:
             add("test results are readable", False, str(err))
