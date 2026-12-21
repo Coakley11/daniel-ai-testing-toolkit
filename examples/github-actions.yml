@@ -1,0 +1,23 @@
+# Compare a pull request with its base branch and fail only on new failures.
+name: regression
+on: pull_request
+permissions:
+  contents: read
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install pytest git+https://github.com/Coakley11/daniel-ai-testing-toolkit
+      - name: Baseline
+        run: |
+          git checkout ${{ github.event.pull_request.base.sha }}
+          daitk regress tests --out /tmp/baseline.json || true
+          git checkout ${{ github.sha }}
+      - name: This change
+        run: daitk regress tests --baseline /tmp/baseline.json --out /tmp/now.json
+      - if: always()
+        run: daitk report /tmp/now.json --baseline /tmp/baseline.json >> "$GITHUB_STEP_SUMMARY"

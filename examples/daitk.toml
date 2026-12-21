@@ -1,0 +1,21 @@
+[release]
+require_clean = true
+branch = "main"
+required_files = ["README.md", "LICENSE"]
+version = { file = "pyproject.toml", pattern = 'version = "([^"]+)"' }
+tag_format = "v{version}"
+# results = "daitk-results.json"
+# baseline = "baseline.json"
+forbidden = ["DO NOT COMMIT"]
+
+[[health.targets]]
+url = "https://example.com"
+contains = ["Example Domain"]
+max_seconds = 5
+
+[remote]
+host = "user@your-test-machine"
+command = "python3 -m venv .venv && .venv/bin/pip install -q . pytest && .venv/bin/python -m pytest -q"
+timeout = 1800
+# start = "your-cloud-cli instances start test-machine"
+# stop = "your-cloud-cli instances stop test-machine"
